@@ -79,6 +79,7 @@ export class SyncService {
   private parkingCache = new Map<number, DeviceCache>(); // schickId → cache
   private spaceCache   = new Map<number, DeviceCache>(); // schickId → cache
   private warnedDisappeared = new Set<number>();         // parking ids no longer in API
+  private lastWritten = new Map<string, number>();       // endpoint id → last value written (see setEp)
 
   constructor() {
     this.nwService = new NetworkService(true);
@@ -476,14 +477,21 @@ export class SyncService {
     return SpinalGraphService.getRealNode(ref.id.get());
   }
 
-  /** Set an endpoint value. Silently skips if cache or endpoint is missing. */
+  /**
+   * Set an endpoint value. Silently skips if cache or endpoint is missing, or if the
+   * value equals the last one written: every setEndpointValue also appends a timeseries
+   * point, which the Spinal libs keep in memory for the life of the process.
+   */
   private async setEp(
     cache: DeviceCache | undefined, name: string, value: number
   ): Promise<void> {
     const ep = cache?.endpoints.get(name);
     if (!ep) return;
+    const id = ep.getId().get();
+    if (this.lastWritten.get(id) === value) return;
     SpinalGraphService._addNode(ep);
-    await this.nwService.setEndpointValue(ep.getId().get(), value);
+    await this.nwService.setEndpointValue(id, value);
+    this.lastWritten.set(id, value);
   }
 
   // ── Graph helpers ─────────────────────────────────────────────────────────
