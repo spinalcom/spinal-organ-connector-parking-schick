@@ -22,5 +22,5 @@
  * <http://resources.spinalcom.com/licenses.pdf>.
  */
 
-require('dotenv').config();
+require('dotenv').config({ quiet: true }); // dotenv >= 17 logs a line on each load otherwise
 require('./build/index');
